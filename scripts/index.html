@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Storybook Skill</title>
+</head>
+<body>
+  <script>
+    /**
+     * AI Edge Gallery Storybook — JS Logic Layer
+     * 
+     * Receives story JSON from the LLM and opens the interactive
+     * storybook viewer as an inline webview.
+     */
+    window['ai_edge_gallery_get_result'] = async (dataStr) => {
+      try {
+        const storyData = JSON.parse(dataStr);
+
+        // Validate required fields
+        if (!storyData.title || !storyData.pages || !Array.isArray(storyData.pages)) {
+          return JSON.stringify({
+            error: 'Story data must include "title" and "pages" (array).'
+          });
+        }
+
+        // Build URL with story data as query parameter
+        const encodedData = encodeURIComponent(JSON.stringify(storyData));
+        const fullUrl = `storybook.html?data=${encodedData}&v=${Date.now()}`;
+
+        return JSON.stringify({
+          result: `📖 "${storyData.title}" is ready! Tap the preview card below to open your interactive storybook. Swipe or tap to turn pages.\n\n✨ Story has ${storyData.pages.length} pages in a beautiful book-style layout.`,
+          webview: {
+            url: fullUrl,
+            aspectRatio: 1.5
+          }
+        });
+
+      } catch (e) {
+        console.error('Storybook error:', e);
+        return JSON.stringify({
+          error: `Failed to create storybook: ${e.message}`
+        });
+      }
+    };
+  </script>
+</body>
+</html>

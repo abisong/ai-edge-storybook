@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Storybook</title>
+<style>
+  :root {
+    --bg: #faf5ef;
+    --page-bg: #fffef9;
+    --text: #3d3226;
+    --text-secondary: #8b7355;
+    --accent: #c4552e;
+    --accent-soft: #e8c4a8;
+    --shadow: rgba(61, 50, 38, 0.12);
+    --page-border: #d4c3b3;
+    --title-color: #5c3d2e;
+    --nav-bg: rgba(250, 245, 239, 0.92);
+    --progress-bg: #e0d5c8;
+    --progress-fill: #c4552e;
+    --ribbon: #c4552e;
+  }
+  :root.dark {
+    --bg: #1a1a2e;
+    --page-bg: #16213e;
+    --text: #e8e4db;
+    --text-secondary: #a89b8c;
+    --accent: #e29578;
+    --accent-soft: #3d2e3e;
+    --shadow: rgba(0,0,0,0.35);
+    --page-border: #2a3a5c;
+    --title-color: #f0c4a8;
+    --nav-bg: rgba(26,26,46,0.94);
+    --progress-bg: #2a2a4a;
+    --progress-fill: #e29578;
+    --ribbon: #e29578;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { 
+    width:100%; height:100%; 
+    overflow:hidden;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: var(--bg);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-y;
+  }
+
+  /* ── Book Container ── */
+  .book-container {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    perspective: 1200px;
+  }
+
+  /* ── Page Wrapper ── */
+  .page-wrapper {
+    width: 88%;
+    max-width: 420px;
+    height: 70%;
+    max-height: 600px;
+    position: relative;
+    transform-style: preserve-3d;
+  }
+
+  /* ── Single Page ── */
+  .page {
+    position: absolute;
+    inset: 0;
+    background: var(--page-bg);
+    border-radius: 6px 16px 16px 6px;
+    box-shadow: 
+      2px 3px 12px var(--shadow),
+      inset 0 0 0 1px var(--page-border);
+    padding: 28px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    backface-visibility: hidden;
+    transform-origin: left center;
+    transition: transform 0.45s cubic-bezier(0.4, 0.0, 0.2, 1),
+                opacity 0.35s ease;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Page fold shadow line */
+  .page::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: linear-gradient(to right, 
+      rgba(0,0,0,0.06) 0%, 
+      rgba(0,0,0,0.02) 50%, 
+      transparent 100%);
+    border-radius: 3px 0 0 3px;
+    pointer-events: none;
+  }
+
+  /* ── Page States ── */
+  .page.active {
+    z-index: 2;
+    opacity: 1;
+    transform: rotateY(0deg);
+  }
+  .page.before {
+    z-index: 0;
+    opacity: 0;
+    transform: rotateY(-15deg) translateX(-15px);
+    pointer-events: none;
+  }
+  .page.after {
+    z-index: 0;
+    opacity: 0;
+    transform: rotateY(15deg) translateX(15px);
+    pointer-events: none;
+  }
+
+  /* Page turn animation */
+  .page.turning-forward {
+    z-index: 3;
+    animation: pageFlipForward 0.45s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+  }
+  .page.turning-backward {
+    z-index: 3;
+    animation: pageFlipBackward 0.45s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+  }
+
+  @keyframes pageFlipForward {
+    0%   { transform: rotateY(0deg); opacity:1; }
+    100% { transform: rotateY(-25deg) translateX(-20px); opacity:0; }
+  }
+  @keyframes pageFlipBackward {
+    0%   { transform: rotateY(0deg); opacity:1; }
+    100% { transform: rotateY(25deg) translateX(20px); opacity:0; }
+  }
+
+  /* ── Cover Page Special Styling ── */
+  .page.cover .page-emoji { font-size: 72px; margin-bottom: 12px; animation: float 3s ease-in-out infinite; }
+  .page.cover .page-title { font-size: 26px; font-weight: bold; color: var(--title-color); line-height: 1.25; margin-bottom: 6px; }
+  .page.cover .page-subtitle { font-size: 15px; color: var(--text-secondary); font-style: italic; margin-bottom: 4px; }
+  .page.cover .page-author { font-size: 13px; color: var(--text-secondary); margin-top: 12px; opacity: 0.7; }
+  .page.cover .page-genre { 
+    font-size: 11px; 
+    color: var(--accent); 
+    text-transform: uppercase; 
+    letter-spacing: 2px; 
+    margin-top: 8px;
+    padding: 4px 14px;
+    border: 1px solid var(--accent-soft);
+    border-radius: 20px;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50%      { transform: translateY(-8px); }
+  }
+
+  /* ── Regular Page Styling ── */
+  .page-emoji { 
+    font-size: 56px; 
+    margin-bottom: 16px; 
+    line-height: 1;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+  }
+  .page-text { 
+    font-size: 17px; 
+    color: var(--text); 
+    line-height: 1.7;
+    max-width: 340px;
+    transition: opacity 0.3s;
+  }
+
+  /* End page styling */
+  .page.end .page-emoji { font-size: 64px; margin-bottom: 8px; }
+  .page.end .page-text { font-size: 20px; font-weight: bold; color: var(--accent); }
+
+  /* ── Page Number ── */
+  .page-number {
+    position: absolute;
+    bottom: 14px;
+    right: 18px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    opacity: 0.5;
+    font-family: 'Georgia', serif;
+  }
+
+  /* ── Navigation Bar ── */
+  .nav-bar {
+    width: 88%;
+    max-width: 420px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 4px;
+    margin-top: 10px;
+    background: var(--nav-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 14px;
+    gap: 10px;
+  }
+
+  .nav-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1.5px solid var(--page-border);
+    background: var(--page-bg);
+    color: var(--text);
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .nav-btn:active {
+    transform: scale(0.92);
+    background: var(--accent-soft);
+  }
+  .nav-btn:disabled {
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  /* ── Progress Bar ── */
+  .progress-container {
+    flex: 1;
+    height: 6px;
+    background: var(--progress-bg);
+    border-radius: 3px;
+    overflow: hidden;
+    margin: 0 6px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--progress-fill);
+    border-radius: 3px;
+    transition: width 0.4s cubic-bezier(0.4, 0.0, 0.2, 1);
+  }
+
+  .page-indicator {
+    font-size: 12px;
+    color: var(--text-secondary);
+    min-width: 42px;
+    text-align: center;
+    font-family: 'Georgia', serif;
+    white-space: nowrap;
+  }
+
+  /* ── Theme Toggle ── */
+  .theme-toggle {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--page-border);
+    background: var(--nav-bg);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .theme-toggle:active { transform: scale(0.9); }
+
+  /* ── Swipe Hint ── */
+  .swipe-hint {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 13px;
+    color: var(--text-secondary);
+    opacity: 0;
+    transition: opacity 0.5s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .swipe-hint.show { opacity: 0.6; }
+
+  /* ── Error State ── */
+  .error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 32px;
+  }
+  .error-state .emoji { font-size: 48px; }
+  .error-state .msg { font-size: 15px; }
+</style>
+</head>
+<body>
+
+<div class="book-container" id="bookContainer">
+  <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">🌙</button>
+  <div class="page-wrapper" id="pageWrapper"></div>
+  <div class="nav-bar">
+    <button class="nav-btn" id="prevBtn" disabled title="Previous page">◀</button>
+    <div class="progress-container">
+      <div class="progress-bar" id="progressBar" style="width:0%"></div>
+    </div>
+    <span class="page-indicator" id="pageIndicator">0/0</span>
+    <button class="nav-btn" id="nextBtn" disabled title="Next page">▶</button>
+  </div>
+  <div class="swipe-hint" id="swipeHint">← swipe to turn pages →</div>
+</div>
+
+<script>
+(function() {
+  // ── Parse story data from URL ──
+  const params = new URLSearchParams(window.location.search);
+  const rawData = params.get('data');
+  
+  if (!rawData) {
+    document.getElementById('bookContainer').innerHTML = `
+      <div class="error-state">
+        <div class="emoji">📚</div>
+        <div class="msg">No story data found.<br>Generate a story first!</div>
+      </div>`;
+    return;
+  }
+
+  let storyData;
+  try {
+    storyData = JSON.parse(decodeURIComponent(rawData));
+  } catch(e) {
+    document.getElementById('bookContainer').innerHTML = `
+      <div class="error-state">
+        <div class="emoji">😕</div>
+        <div class="msg">Couldn't parse story data.</div>
+      </div>`;
+    return;
+  }
+
+  // ── Build pages ──
+  const pages = [];
+  
+  // Cover page
+  pages.push({
+    type: 'cover',
+    title: storyData.title || 'Untitled',
+    subtitle: storyData.subtitle || '',
+    author: storyData.author || 'AI Storyteller',
+    genre: storyData.genre || 'Story',
+    emoji: '📖'
+  });
+
+  // Story pages
+  (storyData.pages || []).forEach((p, i) => {
+    pages.push({
+      type: 'story',
+      text: p.text || '',
+      emoji: p.emoji || null,
+      number: i + 1
+    });
+  });
+
+  // End page
+  pages.push({
+    type: 'end',
+    text: 'The End',
+    emoji: '✨'
+  });
+
+  // ── Apply theme ──
+  const theme = storyData.theme || 'light';
+  if (theme === 'dark') {
+    document.documentElement.classList.add('dark');
+    document.getElementById('themeToggle').textContent = '☀️';
+  }
+
+  // ── State ──
+  let currentPage = 0;
+  let isAnimating = false;
+  const totalPages = pages.length;
+
+  // ── Render ──
+  const pageWrapper = document.getElementById('pageWrapper');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const progressBar = document.getElementById('progressBar');
+  const pageIndicator = document.getElementById('pageIndicator');
+  const swipeHint = document.getElementById('swipeHint');
+  const themeToggle = document.getElementById('themeToggle');
+
+  function createPageElement(pageData, index) {
+    const el = document.createElement('div');
+    el.className = 'page';
+    
+    if (pageData.type === 'cover') {
+      el.classList.add('cover');
+      el.innerHTML = `
+        <div class="page-emoji">${pageData.emoji}</div>
+        <div class="page-title">${escapeHTML(pageData.title)}</div>
+        ${pageData.subtitle ? `<div class="page-subtitle">${escapeHTML(pageData.subtitle)}</div>` : ''}
+        <div class="page-genre">${escapeHTML(pageData.genre)}</div>
+        <div class="page-author">by ${escapeHTML(pageData.author)}</div>
+        <div class="page-number">Cover</div>
+      `;
+    } else if (pageData.type === 'end') {
+      el.classList.add('end');
+      el.innerHTML = `
+        <div class="page-emoji">${pageData.emoji}</div>
+        <div class="page-text">${escapeHTML(pageData.text)}</div>
+        <div class="page-number">Fin</div>
+      `;
+    } else {
+      el.innerHTML = `
+        ${pageData.emoji ? `<div class="page-emoji">${pageData.emoji}</div>` : ''}
+        <div class="page-text">${escapeHTML(pageData.text)}</div>
+        <div class="page-number">${pageData.number}</div>
+      `;
+    }
+    return el;
+  }
+
+  function escapeHTML(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // Create all page elements
+  pages.forEach((p, i) => {
+    const el = createPageElement(p, i);
+    pageWrapper.appendChild(el);
+  });
+
+  const pageEls = pageWrapper.querySelectorAll('.page');
+
+  function updatePages() {
+    pageEls.forEach((el, i) => {
+      el.classList.remove('active', 'before', 'after', 'turning-forward', 'turning-backward');
+      if (i === currentPage) {
+        el.classList.add('active');
+      } else if (i < currentPage) {
+        el.classList.add('before');
+      } else {
+        el.classList.add('after');
+      }
+    });
+
+    // Update nav
+    prevBtn.disabled = currentPage === 0;
+    nextBtn.disabled = currentPage === totalPages - 1;
+    
+    // Update progress
+    const pct = totalPages > 1 ? (currentPage / (totalPages - 1)) * 100 : 100;
+    progressBar.style.width = pct + '%';
+    pageIndicator.textContent = `${currentPage + 1}/${totalPages}`;
+  }
+
+  function goToPage(newPage) {
+    if (isAnimating || newPage === currentPage || newPage < 0 || newPage >= totalPages) return;
+    
+    isAnimating = true;
+    const oldEl = pageEls[currentPage];
+    const direction = newPage > currentPage ? 'turning-forward' : 'turning-backward';
+    
+    oldEl.classList.add(direction);
+    currentPage = newPage;
+    updatePages();
+    
+    // Hide swipe hint after first interaction
+    swipeHint.classList.remove('show');
+
+    setTimeout(() => {
+      oldEl.classList.remove(direction);
+      isAnimating = false;
+    }, 450);
+  }
+
+  function nextPage() { goToPage(currentPage + 1); }
+  function prevPage() { goToPage(currentPage - 1); }
+
+  // ── Event Listeners ──
+  nextBtn.addEventListener('click', nextPage);
+  prevBtn.addEventListener('click', prevPage);
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+      e.preventDefault();
+      nextPage();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      prevPage();
+    }
+  });
+
+  // Touch/swipe navigation
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  pageWrapper.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+
+  pageWrapper.addEventListener('touchend', (e) => {
+    if (isAnimating) return;
+    const dx = (e.changedTouches[0]?.clientX || touchStartX) - touchStartX;
+    const dy = (e.changedTouches[0]?.clientY || touchStartY) - touchStartY;
+    
+    // Only handle horizontal swipes (not vertical scroll)
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) {
+      if (dx < 0) nextPage();
+      else prevPage();
+    }
+  });
+
+  // Click/tap on page edges for navigation
+  pageWrapper.addEventListener('click', (e) => {
+    if (isAnimating) return;
+    const rect = pageWrapper.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const width = rect.width;
+    
+    if (x < width * 0.25) {
+      prevPage();
+    } else if (x > width * 0.75) {
+      nextPage();
+    }
+  });
+
+  // ── Theme Toggle ──
+  themeToggle.addEventListener('click', () => {
+    const isDark = document.documentElement.classList.toggle('dark');
+    themeToggle.textContent = isDark ? '☀️' : '🌙';
+  });
+
+  // ── Initialize ──
+  updatePages();
+  
+  // Show swipe hint briefly on first load
+  setTimeout(() => swipeHint.classList.add('show'), 600);
+  setTimeout(() => swipeHint.classList.remove('show'), 5000);
+
+})();
+</script>
+</body>
+</html>
